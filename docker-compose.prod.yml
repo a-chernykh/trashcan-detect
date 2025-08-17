@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  trashcan-detection:
+    image: trashcan-detection:latest
+    container_name: trashcan-detection-prod
+    restart: unless-stopped
+    environment:
+      - TZ=America/New_York
+      - SCHEDULED_MODE=false
+    volumes:
+      - ./screenshots:/app/screenshots
+      - ./config.py:/app/config.py:ro
+      - ./logs:/app/logs
+    networks:
+      - trashcan-network
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import cv2; print('OpenCV working')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "5"
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '1.0'
+        reservations:
+          memory: 512M
+          cpus: '0.5'
+
+  # Scheduled detection service (runs at 6 AM)
+  trashcan-detection-scheduled:
+    image: trashcan-detection:latest
+    container_name: trashcan-detection-scheduled
+    restart: "no"
+    environment:
+      - TZ=America/New_York
+      - SCHEDULED_MODE=true
+    volumes:
+      - ./screenshots:/app/screenshots
+      - ./config.py:/app/config.py:ro
+      - ./logs:/app/logs
+    networks:
+      - trashcan-network
+    profiles:
+      - scheduled
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "1"
+
+networks:
+  trashcan-network:
+    driver: bridge
+
+volumes:
+  screenshots:
+    driver: local
+  logs:
+    driver: local
